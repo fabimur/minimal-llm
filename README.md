@@ -8,7 +8,6 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen.svg)](https://github.com/pre-commit/pre-commit)
 [![pyright](https://img.shields.io/badge/type%20checked-pyright-1674b1.svg)](https://github.com/microsoft/pyright)
-[![pytest](https://img.shields.io/badge/tested%20with-pytest-0a9edc.svg)](https://pytest.org)
 
 A decoder-only transformer language model built from scratch in PyTorch, inspired by Meta's LLaMA models. Built for learning purposes.
 
