@@ -9,7 +9,7 @@
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen.svg)](https://github.com/pre-commit/pre-commit)
 [![pyright](https://img.shields.io/badge/type%20checked-pyright-1674b1.svg)](https://github.com/microsoft/pyright)
 
-A decoder-only transformer language model built from scratch in PyTorch, inspired by Meta's LLaMA models. Built for learning purposes.
+A decoder-only transformer language model built from scratch in PyTorch, inspired by Meta's LLaMA models. It covers the whole path from raw text to a chat assistant: corpus, tokenizer, pretraining, [supervised fine-tuning](#fine-tuning), and a chat interface. Built for learning purposes.
 
 ## Demo
 
@@ -48,6 +48,44 @@ The chat TUI (`minimal_llm.chat`, built with [Textual](https://textual.textualiz
 - [Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556) (Chinchilla) — Hoffmann et al., 2022
 
 **Default config:** `vocab_size=32000`, `context_length=2048`, `d_model=1024`, `n_layers=32`, `n_heads=16`, `n_kv_heads=4`
+
+## Fine-tuning
+
+Pretraining alone produces a text-completion model: ask it a question and it may just continue the text. Supervised fine-tuning (SFT) turns that base checkpoint into the assistant shown in the [demo](#demo), using the same model code and a separate chat data pipeline.
+
+```
+pretrained best.pt ──────────────────────────────┐
+                                                 ├─→ sft_train ─→ SFT best.pt ─→ chat
+no_robots + OpenHermes-2.5 ─→ ChatML + labels ───┘
+```
+
+Every conversation is rendered as ChatML, and only the assistant's side is trained on:
+
+```
+<|im_start|>user
+What is the capital of France?<|im_end|>        ← masked (label = -1)
+<|im_start|>assistant                           ← masked (label = -1)
+The capital of France is Paris.<|im_end|>       ← contributes to the loss
+```
+
+- **Assistant-only loss:** system and user turns, and the role headers, are context rather than targets, so the model learns to reply instead of learning to write prompts.
+- **Learning when to stop:** the closing `<|im_end|>` of each reply is part of the loss, and `chat.py` uses that same token to end generation.
+- **No embedding resize:** the ChatML tokens are reserved when the tokenizer is trained, before pretraining starts.
+- **One prompt format:** training and chat share the same ChatML encoding functions, so inference prompts match what the model was trained on.
+- **Packed windows:** conversations are stored back to back and cut into `context_length` windows, so no compute goes to padding.
+
+The fine-tuning run behind the demo, compared with the pretraining defaults:
+
+| | Pretraining | SFT |
+|---|---|---|
+| Data | Web text, Wikipedia, stories | 110K conversations (46M training tokens) |
+| Starting point | Random init | Pretrained `best.pt` |
+| Steps | 34,000 | 2,000 |
+| Peak learning rate | 3e-4 | 2e-5 |
+| Weight decay | 0.1 | 0 |
+| Sequences per step | 256 (16 × 16 accumulation) | 64 (16 × 4 accumulation) |
+
+The learning rate is 15x lower so that fine-tuning adjusts the pretrained weights rather than overwriting what they learned. These are also the `sft_train` defaults. To reproduce the run, follow [steps 6 to 9](#6-build-the-chat-sft-corpus).
 
 ## Setup
 
@@ -138,7 +176,7 @@ uv run python -m minimal_llm.data.sft.tokenize_chat \
 
 ### 8. Fine-tune (SFT)
 
-Starts from a pretrained checkpoint. The tokenizer already reserves `<|im_start|>`/`<|im_end|>` from step 2, so no embedding resize is needed:
+Starts from a pretrained checkpoint (see [Fine-tuning](#fine-tuning) for how it works and the settings used). The tokenizer already reserves `<|im_start|>`/`<|im_end|>` from step 2, so no embedding resize is needed:
 
 ```bash
 uv run python -m minimal_llm.sft_train \
