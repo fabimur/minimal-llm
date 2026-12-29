@@ -92,7 +92,7 @@ The learning rate is 15x lower so that fine-tuning adjusts the pretrained weight
 Requires Python 3.11 and [uv](https://github.com/astral-sh/uv).
 
 ```bash
-git clone https://github.com/FabiMur/minimal-llm.git
+git clone https://github.com/fabimur/minimal-llm.git
 cd minimal-llm
 uv sync
 ```
